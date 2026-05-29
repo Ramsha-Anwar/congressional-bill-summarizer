@@ -1,0 +1,9 @@
+line-length = 88
+
+[lint]
+select = [
+    "E",   # pycodestyle errors — catches basic syntax and style issues
+    "F",   # pyflakes — catches unused imports, undefined names, etc.
+    "I",   # isort — keeps imports sorted and organized
+    "UP",  # pyupgrade — modernizes old Python syntax to newer versions
+]

@@ -1,0 +1,40 @@
+[project]
+name = "text-summarization-transformer-backend"
+version = "1.0.0"
+description = "FastAPI backend for Congressional Bill Summarizer using fine-tuned mT5"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi[standard]",
+    "uvicorn[standard]",
+    "pydantic>=2.0",
+    "transformers",
+    "torch>=2.0.0",
+    "sentencepiece",
+    "rouge-score",
+    "bert-score",
+    "groq",
+    "wandb",
+    "python-dotenv",
+    "httpx",
+    "datasets>=4.8.5",
+    "gradio>=4.44.0",
+    "requests>=2.32.3",
+]
+
+[dependency-groups]
+dev = [
+    "ruff",
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+]
+
+[tool.uv.sources]
+torch = [
+  { index = "pytorch-cpu" }
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

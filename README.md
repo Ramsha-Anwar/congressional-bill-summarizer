@@ -1,0 +1,178 @@
+# Congressional Bill Summarizer
+
+An end-to-end ML product that summarizes long U.S. Congressional bills with a
+fine-tuned mT5 model, a FastAPI inference backend, a 3D Next.js dashboard, a
+Gradio demo, and Supabase-backed account history.
+
+## Current Status
+
+This repository is now wired for production-style verification:
+
+| Area | Status |
+|---|---|
+| Backend lint | Passing: `ruff check .` |
+| Backend formatting | Passing: `ruff format --check .` |
+| Backend tests | Passing: `9 passed` |
+| Frontend lint | Passing: `npm run lint` |
+| Frontend type check | Passing: `npm run type-check` |
+| Frontend production build | Passing: `npm run build` |
+| CI | GitHub Actions workflow added |
+| Supabase schema | Migration and local config added |
+| Deployment docs | Azure, Vercel, and Hugging Face Spaces guides added |
+
+Local Docker build could not be verified in this workspace because the Docker
+daemon is not running. The CI workflow includes a backend Docker build job.
+
+## Features
+
+- Fine-tuned `google/mt5-small` summarization model for BillSum-style legal text.
+- FastAPI backend with typed Pydantic v2 request/response models.
+- `/api/v1/summarize` endpoint returning summary, lead-baseline metrics, latency,
+  and model version.
+- `/api/v1/health` endpoint exposing model readiness.
+- Next.js 16 dashboard with React Three Fiber visuals, authentication screens,
+  and summary history sidebar.
+- Supabase Auth and `summaries` table migration with row-level security.
+- Gradio app for a Hugging Face Spaces demo that calls the backend API.
+- GitHub Actions CI for backend lint/tests, frontend lint/type/build, and Docker.
+
+## Architecture
+
+```text
+User
+  -> Next.js frontend on Vercel
+  -> FastAPI backend on Azure Container Apps
+  -> mT5 summarization model from local checkpoint or Hugging Face Hub
+
+User
+  -> Gradio app on Hugging Face Spaces
+  -> FastAPI backend
+  -> mT5 summarization model
+
+Next.js dashboard
+  -> Supabase Auth
+  -> Supabase Postgres summaries table
+```
+
+## Tech Stack
+
+| Layer | Tooling |
+|---|---|
+| Backend | Python 3.11, FastAPI, Pydantic v2, Transformers, PyTorch |
+| ML | mT5-small, BillSum, ROUGE, BERTScore, W&B |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| 3D/Animation | React Three Fiber, Drei, Three.js, GSAP, Framer Motion |
+| Auth/Database | Supabase Auth, Postgres, RLS |
+| Demo UI | Gradio |
+| Deployment | Azure Container Apps, Vercel, Hugging Face Spaces, Docker |
+| CI | GitHub Actions |
+
+## Project Structure
+
+```text
+backend/                  FastAPI API, model service, tests, Dockerfile
+frontend/                 Next.js app, dashboard, auth, Supabase client/actions
+gradio_app/               Hugging Face Spaces Gradio interface
+training/                 Training, evaluation, comparison, error analysis scripts
+supabase/                 Local Supabase config and database migrations
+docs/                     Deployment guides
+.github/workflows/ci.yml  Continuous integration
+PROJECT_AUDIT_REPORT.md   Senior developer audit and resolution log
+```
+
+## Local Development
+
+Backend:
+
+```bash
+cd backend
+uv sync
+uv run fastapi dev app/main.py
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Environment:
+
+```bash
+cp .env.example .env
+cp frontend/.env.example frontend/.env.local
+```
+
+Important variables:
+
+```text
+MODEL_PATH=RamshaAnwar/mt5-billsum-summarizer
+FRONTEND_ORIGINS=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:8000
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+```
+
+## Quality Gates
+
+Backend:
+
+```bash
+cd backend
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest tests -q
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm run lint
+npm run type-check
+npm run build
+```
+
+Docker:
+
+```bash
+docker build -t bill-summarizer-backend ./backend
+```
+
+## Model Evaluation
+
+Canonical comparison artifacts currently live in `training/results/`.
+
+| Model | ROUGE-1 | ROUGE-2 | ROUGE-L | BERTScore | Avg Latency |
+|---|---:|---:|---:|---:|---:|
+| Fine-tuned mT5 | 0.4348 | 0.2650 | 0.3433 | 0.8263 | 18857 ms |
+| Base mT5 | 0.0845 | 0.0246 | 0.0697 | 0.6703 | 6060 ms |
+| Groq Llama zero-shot | 0.4080 | 0.1781 | 0.2717 | 0.8005 | 1988 ms |
+
+Regenerate evaluation:
+
+```bash
+cd training
+uv run python evaluate.py --model-path RamshaAnwar/mt5-billsum-summarizer
+uv run python compare_models.py
+uv run python error_analysis.py
+```
+
+## Deployment
+
+- Backend: [docs/deploy-azure.md](docs/deploy-azure.md)
+- Frontend: [docs/deploy-vercel.md](docs/deploy-vercel.md)
+- Gradio: [docs/deploy-hf-spaces.md](docs/deploy-hf-spaces.md)
+
+## Notes on Metrics
+
+The live API uses a lead-baseline pseudo-reference when returning ROUGE-L and
+BERTScore for arbitrary user input. These are quick signals, not gold-standard
+quality scores. The trustworthy model quality numbers are the offline BillSum
+test-set metrics generated by the training scripts.
+
+## License
+
+MIT
