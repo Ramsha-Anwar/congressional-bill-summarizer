@@ -2,7 +2,8 @@
 training/train.py
 =================
 
-Fine-tune mT5-small on the BillSum dataset (~22K U.S. Congressional bills).
+Fine-tune mT5-small on the BillSum dataset (~22K
+ U.S. Congressional bills).
 
 DESIGNED FOR KAGGLE (P100 GPU). Do not run locally on CPU — it will take days.
 
@@ -72,15 +73,7 @@ print(f"PyTorch version: {torch.__version__}")
 print(f"CUDA available:  {torch.cuda.is_available()}")
 if torch.cuda.is_available():
     print(f"GPU:             {torch.cuda.get_device_name(0)}")
-    print(f"bf16 supported:  {torch.cuda.is_bf16_supported()}")
 print("=" * 60)
-
-# Mixed-precision choice. mT5 has a well-known numerical instability with
-# fp16 — the loss goes NaN on the first batch and the model never learns.
-# Use bf16 if the hardware supports it (Ampere+ GPUs: A100, A10, RTX 30xx+).
-# Otherwise fall back to fp32. fp32 is ~2x slower than fp16/bf16 but it works.
-USE_BF16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
-print(f"Precision: {'bf16' if USE_BF16 else 'fp32 (fp16 disabled — unsafe for mT5)'}")
 
 # -----------------------------------------------------------------------------
 # 1. Load the BillSum dataset from HuggingFace
@@ -255,8 +248,7 @@ training_args = Seq2SeqTrainingArguments(
     greater_is_better=True,       # Higher ROUGE-L = better
     predict_with_generate=True,   # Use .generate() during eval (needed for ROUGE)
     generation_max_length=MAX_TARGET_LENGTH,
-    bf16=USE_BF16,                # bf16 on Ampere+ GPUs (A100, A10, RTX 30xx+)
-    fp16=False,                   # NEVER True for mT5 — loss goes NaN immediately
+    fp16=torch.cuda.is_available(),  # Half precision on GPU; full on CPU fallback
     report_to="wandb",
     run_name=f"mt5-billsum-{int(time.time())}",
     # gradient_accumulation_steps=1 is fine here; bump it if you want a larger
@@ -291,17 +283,6 @@ os.makedirs(BEST_DIR, exist_ok=True)
 trainer.save_model(BEST_DIR)
 tokenizer.save_pretrained(BEST_DIR)
 
-# --- AUTO-ZIP for Kaggle ---
-# Kaggle sessions expire after ~12 hours and DELETE all files.
-# This creates a zip right away so you can download it before that happens.
-# On non-Kaggle machines this is harmless — it just creates a zip backup.
-import shutil
-zip_path = os.path.join(os.path.dirname(BEST_DIR), "best_model")
-shutil.make_archive(zip_path, "zip", BEST_DIR)
-print(f"\n>>> AUTO-ZIPPED checkpoint to: {zip_path}.zip")
-print(">>> On Kaggle: click Output tab (right sidebar) to download it NOW!")
-print(">>> Or run: from IPython.display import FileLink; display(FileLink(f'{zip_path}.zip'))")
-
 # Final eval pass on the validation set to log the chosen-best metrics.
 final_metrics = trainer.evaluate()
 best_rouge_l = final_metrics.get("eval_rouge_l", float("nan"))
@@ -312,7 +293,6 @@ print("=" * 60)
 print(f"Total training time:   {elapsed_min:.1f} min")
 print(f"Best ROUGE-L (val):    {best_rouge_l:.4f}")
 print(f"Best model saved to:   {BEST_DIR}")
-print(f"Zip download:          {zip_path}.zip")
 print(f"W&B run URL:           {wandb.run.url if wandb.run else 'n/a'}")
 print("=" * 60)
 
